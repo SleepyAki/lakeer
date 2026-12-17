@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, head, put, BlobPreconditionFailedError } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 const options = {
   access: "private",
@@ -17,7 +17,13 @@ export default async function handler(req, res) {
   }
   if (typeof id !== "string" || !/^[-0-9a-f]{36}$/.test(id))
     return res.status(400).end();
-  const file = await get(id + ".json", { access: "private", useCache: false });
+  // Read the storage revision before the body. Compressed HTTP responses can have weak ETags.
+  const revision = req.method === "POST" ? await head(id + ".json") : null;
+  const file = await get(id + ".json", {
+    access: "private",
+    useCache: false,
+    headers: { "Accept-Encoding": "identity" },
+  });
   if (!file || file.statusCode !== 200) return res.status(404).end();
   const { token, lines, receipt } = await new Response(file.stream).json();
   const active = !!token && req.headers["x-turn"] === token && lines.length < 5;
@@ -65,7 +71,7 @@ export default async function handler(req, res) {
       {
         ...options,
         allowOverwrite: true,
-        ifMatch: file.blob.etag,
+        ifMatch: revision.etag,
       },
     );
   } catch (err) {

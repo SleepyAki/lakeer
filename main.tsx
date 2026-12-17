@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource/fraunces/latin-800-italic.css";
 import "./style.css";
 
 import { useEffect, useRef, useState } from "react";
@@ -86,6 +87,50 @@ function Artwork() {
         </button>
       </footer>
     </aside>
+  );
+}
+function Margins() {
+  return (
+    <div aria-hidden="true" className="margins">
+      <svg
+        className="plane"
+        viewBox="0 0 220 100"
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path
+          stroke="#2540ce"
+          strokeDasharray="5 7"
+          d="M6 74C72 90 98 32 69 33S62 104 146 56"
+        />
+        <path
+          stroke="#2540ce"
+          d="M129 37L209 9L178 78L161 53L198 19L151 45Z M151 45L151 70L164 58"
+        />
+      </svg>
+      <svg
+        className="flower"
+        viewBox="0 0 145 135"
+        fill="none"
+        stroke="#ef684c"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      >
+        <path d="M71 71C14 48 44 14 71 56C48 -3 107 6 83 57C120 5 146 48 92 65C157 58 141 106 89 79C139 127 89 139 79 86C82 146 31 125 64 83C17 123 -2 81 56 75C3 84 6 43 71 71Z" />
+      </svg>
+      <svg
+        className="orbit"
+        viewBox="0 0 158 108"
+        fill="none"
+        stroke="#078568"
+        strokeWidth="3.3"
+        strokeLinecap="round"
+      >
+        <path d="M56 40C75 6 121 33 107 68S36 91 56 40ZM51 52C-31 104 100 65 132 31Q146 13 106 28M18 24L38 23M28 12L27 35M128 74L140 77M135 69L132 83" />
+      </svg>
+    </div>
   );
 }
 export default function Page() {
@@ -222,6 +267,7 @@ export default function Page() {
   if (!game)
     return (
       <main className="landing">
+        <Margins />
         <section className="home">
           <header>
             <svg viewBox="0 0 90 42" width="78" aria-hidden="true">
@@ -238,7 +284,18 @@ export default function Page() {
             </svg>{" "}
             A drawing relay
           </header>
-          <h1>Lakeer</h1>
+          <h1>
+            Lakeer
+            <svg aria-hidden="true" viewBox="0 0 390 36">
+              <path
+                d="M5 29Q151 -1 380 11Q205 11 85 32"
+                fill="none"
+                stroke="#ee674c"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </h1>
           <p>
             Draw one line. Pass it to a friend.
             <br />
@@ -266,6 +323,7 @@ export default function Page() {
   const watch = url(game.id);
   return (
     <main>
+      <Margins />
       <section className="board">
         <a href="/" aria-label="Home">
           <House />
