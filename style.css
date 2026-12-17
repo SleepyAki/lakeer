@@ -1,0 +1,232 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #211e31;
+  background:
+    radial-gradient(#dedcd3 1px, transparent 1.2px) 0 0/22px 22px,
+    #fffcf3;
+  font:
+    18px Nunito,
+    sans-serif;
+}
+main {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px 16px;
+}
+section {
+  position: relative;
+  text-align: center;
+  width: min(100%, 420px);
+}
+.art {
+  position: absolute;
+  width: min(1120px, 100%);
+  pointer-events: none;
+}
+.home img {
+  display: block;
+  margin: auto;
+  width: min(300px, 34vh);
+}
+h1,
+h2 {
+  font:
+    normal clamp(60px, 9vh, 88px)/0.88 "Lilita One",
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+h1 {
+  transform: rotate(-4deg);
+}
+h1 span {
+  font-size: 1.42em;
+  color: #7345ee;
+  letter-spacing: -0.045em;
+}
+p {
+  line-height: 1.4;
+  margin: 24px 0;
+  color: #514e61;
+}
+button,
+a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+}
+button {
+  border: 2.5px solid #211e31;
+  border-radius: 18px;
+  box-shadow: 0 5px #211e31;
+  width: 100%;
+  margin: 15px auto 0;
+  background: #7042e7;
+  color: white;
+  font: normal 22px "Lilita One";
+  padding: 14px 10px;
+  cursor: pointer;
+}
+.home button {
+  max-width: 305px;
+}
+button:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px #211e31;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.white {
+  background: white;
+  color: #211e31;
+}
+button svg,
+a svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.5;
+}
+a {
+  font: 20px "Lilita One";
+  text-decoration: none;
+  margin: 20px auto;
+}
+a:hover {
+  text-decoration: underline;
+}
+small {
+  display: block;
+  margin-top: 16px;
+}
+.board {
+  width: min(100%, 480px, 53svh);
+}
+h2 {
+  font-size: clamp(34px, 6vh, 50px);
+  line-height: 1;
+}
+.board p {
+  margin: 10px 0 15px;
+  font-size: 16px;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 3px #211e31,
+    0 6px #211e31;
+}
+.draw {
+  touch-action: none;
+  cursor: crosshair;
+}
+.row,
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.row {
+  margin: 0 0 14px;
+  font: 20px "Lilita One";
+}
+strong {
+  font-weight: normal;
+  margin-right: auto;
+}
+i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #211e31;
+  outline-offset: 2px;
+}
+.actions button:first-child {
+  width: 65%;
+}
+.board button {
+  margin-top: 20px;
+  font-size: 20px;
+}
+.reveal {
+  stroke-dasharray: 1;
+  animation: ink 0.78s linear backwards;
+}
+@keyframes ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none !important;
+  }
+}
+@media (max-width: 720px) {
+  .art {
+    width: 160%;
+    top: 2%;
+    transform: translateY(-8%);
+  }
+  .home img {
+    width: 240px;
+  }
+  h1 {
+    font-size: min(17vw, 74px);
+  }
+  .home {
+    width: 100%;
+  }
+  .board {
+    width: min(100%, 440px);
+  }
+}
+@media (max-height: 650px) {
+  .home img {
+    width: 180px;
+  }
+  .board {
+    width: min(100%, 345px);
+  }
+}
+h1 svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.home {
+  width: min(100%, 390px);
+}
+.art {
+  max-height: 100svh;
+}
+@media (max-width: 720px) {
+  .home {
+    width: min(86vw, 360px);
+  }
+  .art {
+    width: 135%;
+    top: 0;
+    transform: none;
+  }
+}
