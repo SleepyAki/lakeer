@@ -1,9 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/lilita-one/latin-400.css";
-import "@fontsource/nunito/latin-700.css";
 import "./style.css";
-import pencil from "./pencil.svg";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -31,38 +28,64 @@ function path(points: Point[]) {
 function url(id: string, token?: string) {
   return location.origin + "/?id=" + id + (token ? "#" + token : "");
 }
-function Decorations() {
+const illustration = [
+  [
+    "#ffab76",
+    "M412 104 C490 88 522 197 461 228 C378 268 323 174 365 128 C384 106 407 105 431 105",
+  ],
+  [
+    "#b3b2ff",
+    "M-40 421 Q60 388 112 333 L169 361 L217 334 L298 390 L350 376 Q438 348 484 311 L511 327 L555 304 L655 358",
+  ],
+  [
+    "#ffda73",
+    "M-10 208 C89 256 185 209 163 177 C144 149 88 217 174 235 Q208 244 250 235",
+  ],
+  [
+    "#83e6cb",
+    "M-16 474 Q28 445 111 451 T316 443 Q407 426 500 447 T654 422 Q467 456 503 466 Q541 479 414 481 T178 500 Q89 489 38 506 Q369 496 347 526 Q326 541 214 543",
+  ],
+  [
+    "#fffdf2",
+    "M71 380 Q143 349 221 304 C246 288 238 292 216 285 Q120 253 76 126 Q103 158 144 173 Q107 134 99 91 Q129 119 168 137 Q149 112 146 72 Q167 110 225 138 Q295 171 314 258 C364 215 389 251 422 246 Q449 240 468 209 Q484 183 505 195 L566 210 L507 209 C491 209 501 249 451 282 Q400 314 320 310 Q289 324 261 320 L110 405 L236 323 Q192 329 71 380",
+  ],
+];
+function Artwork() {
+  const [run, restart] = useState(0);
   return (
-    <svg className="art" viewBox="0 0 1000 700" aria-hidden="true">
-      <g
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
+    <aside>
+      <svg
+        viewBox="0 0 600 600"
+        role="img"
+        aria-label="Five lines form a bird flying over mountains at sunset"
       >
-        <path stroke="#fa5b72" d="M84 188Q135 131 136 183T172 173T203 156" />
-        <path
-          stroke="#7851ed"
-          d="M806 495C896 398 927 526 877 520S914 402 951 471"
-        />
-        <path stroke="#2595ec" d="M110 477Q149 413 159 476T183 499T223 475" />
-        <path
-          stroke="#231f32"
-          fill="#ffd539"
-          d="M827 129L858 161L902 149L882 190L904 228L860 222L834 256L827 215L783 200L824 179Z"
-        />
-        <path stroke="#231f32" d="M846 183l2 8m17-12 2 8m-18 15q13 10 21-4" />
-        <path
-          stroke="#231f32"
-          fill="#ff98be"
-          d="M170 359C57 319 139 263 165 307C193 252 245 307 170 359Z"
-        />
-        <path
-          stroke="#231f32"
-          d="M766 354l22 1m-11-12v24M281 567l24 1m-11-12v24M235 207l18-1m-9-10v21"
-        />
-      </g>
-    </svg>
+        <g key={run} fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {illustration.map(([color, d], i) => (
+            <path
+              className="reveal"
+              key={color}
+              d={d}
+              pathLength="1"
+              stroke={color}
+              strokeWidth={i === 4 ? 6 : 4.5}
+              style={{ animationDelay: i * 0.65 + "s" }}
+            />
+          ))}
+        </g>
+      </svg>
+      <footer>
+        <div className="swatches">
+          {illustration.map(([color]) => (
+            <i key={color} style={{ background: color }} />
+          ))}
+          <span>5 lines</span>
+        </div>
+        <button className="again" onClick={() => restart(run + 1)}>
+          <RotateCcw />
+          Replay
+        </button>
+      </footer>
+    </aside>
   );
 }
 export default function Page() {
@@ -71,6 +94,7 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [message, notify] = useState("");
   const [replay, play] = useState(0);
+  const submission = useRef("");
   const pointer = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const lines = game?.lines ?? [];
@@ -96,6 +120,7 @@ export default function Page() {
         if (!res.ok) throw Error();
         const data = await res.json();
         if (!alive) return;
+        if (data.active) data.token = location.hash.slice(1);
         if (!location.hash && history.state?.count === data.lines.length) {
           data.next = history.state.next;
         }
@@ -121,32 +146,51 @@ export default function Page() {
     setBusy(true);
     notify("");
     try {
-      const res = await fetch(
-        "/api/game" + (game ? "?id=" + game.id : sample ? "?sample" : ""),
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-turn": location.hash.slice(1),
-          },
-          body: JSON.stringify(draft),
-        },
-      );
-      if (res.status === 409) {
-        location.reload();
-        return;
-      }
-      if (!res.ok) throw Error();
-      const data = await res.json();
       if (!game) {
-        location.assign(url(data.id, data.token));
+        const res = await fetch("/api/game" + (sample ? "?sample" : ""), {
+          method: "POST",
+        });
+        if (!res.ok) throw Error();
+        const created = await res.json();
+        location.assign(url(created.id, created.token));
         return;
       }
+      const endpoint = "/api/game?id=" + game.id;
+      submission.current ||= crypto.randomUUID();
+      const headers = {
+        "Content-Type": "application/json",
+        "x-turn": game.token!,
+        "x-submission": submission.current,
+      };
+      async function saveStroke() {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt)
+            await new Promise((resolve) => setTimeout(resolve, attempt * 450));
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(draft),
+          }).catch(() => null);
+          if (!res || res.status === 409 || res.status >= 500) continue;
+          if (!res.ok) throw Error();
+          const result = await res.json();
+          if (result.lines.length > count) return result;
+        }
+        throw Error();
+      }
+      const data = await saveStroke();
       if (data.active === false) {
-        location.reload();
+        notify("Someone else finished this turn first.");
+        setGame(data);
+        setDraft([]);
+        window.setTimeout(() => location.replace(url(data.id)), 1800);
         return;
       }
-      history.replaceState({next:data.next, count:data.lines.length}, "", url(data.id));
+      history.replaceState(
+        { next: data.next, count: data.lines.length },
+        "",
+        url(data.id),
+      );
       setGame(data);
       setDraft([]);
     } catch {
@@ -177,48 +221,46 @@ export default function Page() {
   if (loading) return <main>Opening doodle…</main>;
   if (!game)
     return (
-      <main>
-        <Decorations />
+      <main className="landing">
         <section className="home">
-          <img src={pencil} alt="" />
-          <h1>
-            <svg
-              viewBox="0 0 435 142"
-              role="img"
-              aria-label="Lakeer"
-              fill="none"
-              stroke="#7143ec"
-              strokeWidth="19"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M41 16Q26 74 22 112L84 106M154 56C105 17 71 122 116 111Q138 106 153 59L149 112M196 14L181 112M233 50L186 84Q201 77 224 114M252 87C343 73 275 14 251 70C236 110 265 127 297 102M317 86C407 73 347 15 318 68C295 111 334 126 361 103M392 52L383 114Q393 53 425 54" />
-              <path
-                stroke="#ffac24"
-                strokeWidth="6"
-                d="M80 134Q228 118 358 134"
-              />
-            </svg>
-          </h1>
+          <header>
+            <svg viewBox="0 0 90 42" width="78" aria-hidden="true">
+              {colors.map((c, i) => (
+                <path
+                  key={c}
+                  stroke={c}
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  fill="none"
+                  d={`M${4 + 15 * i} 35 q19 -40 23 -27 t-12 18`}
+                />
+              ))}
+            </svg>{" "}
+            A drawing relay
+          </header>
+          <h1>Lakeer</h1>
           <p>
-            Five friends. One line each.
+            Draw one line. Pass it to a friend.
             <br />
-            See what you make together.
+            After five turns, watch it all come together.
           </p>
-          <button disabled={busy} onClick={() => submit()}>
-            <Pencil />
-            Start a doodle
-          </button>
-          <button
-            className="white"
-            disabled={busy}
-            onClick={() => submit(true)}
-          >
-            <Play />
-            Try a sample
-          </button>
+          <div className="start">
+            <button disabled={busy} onClick={() => submit()}>
+              <Pencil />
+              Start a doodle
+            </button>
+            <button
+              className="white"
+              disabled={busy}
+              onClick={() => submit(true)}
+            >
+              <Play />
+              Try a sample
+            </button>
+          </div>
           <small role="status">{message}</small>
         </section>
+        <Artwork />
       </main>
     );
   const watch = url(game.id);
@@ -276,6 +318,7 @@ export default function Page() {
               return;
             e.currentTarget.setPointerCapture(e.pointerId);
             pointer.current = e.pointerId;
+            submission.current = "";
             setDraft([point(e)]);
           }}
           onPointerMove={(e) => {
@@ -330,7 +373,7 @@ export default function Page() {
               disabled={busy || draft.length < 2}
               onClick={() => submit()}
             >
-              Finish turn
+              {busy ? "Saving…" : "Finish turn"}
             </button>
           </div>
         ) : done ? (
@@ -375,4 +418,3 @@ export default function Page() {
 }
 
 createRoot(document.getElementById("root")!).render(<Page />);
-

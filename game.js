@@ -19,8 +19,18 @@ export default async function handler(req, res) {
     return res.status(400).end();
   const file = await get(id + ".json", { access: "private", useCache: false });
   if (!file || file.statusCode !== 200) return res.status(404).end();
-  const { token, lines } = await new Response(file.stream).json();
+  const { token, lines, receipt } = await new Response(file.stream).json();
   const active = !!token && req.headers["x-turn"] === token && lines.length < 5;
+  // Recover the same handoff after a dropped response, only for its submitter.
+  const attempt = req.headers["x-submission"];
+  if (
+    req.method === "POST" &&
+    receipt &&
+    attempt === receipt.attempt &&
+    req.headers["x-turn"] === receipt.previous
+  ) {
+    return res.json({ id, lines, next: token });
+  }
   if (req.method === "GET" || !active) return res.json({ id, lines, active });
   if (req.method !== "POST") return res.status(405).end();
   let stroke;
@@ -45,11 +55,19 @@ export default async function handler(req, res) {
   const next = lines.length < 5 ? randomUUID() : null;
   // Replace the line history and current token together only if this turn is still open.
   try {
-    await put(id + ".json", JSON.stringify({ token: next, lines }), {
-      ...options,
-      allowOverwrite: true,
-      ifMatch: file.blob.etag,
-    });
+    await put(
+      id + ".json",
+      JSON.stringify({
+        token: next,
+        lines,
+        receipt: attempt ? { attempt, previous: token } : null,
+      }),
+      {
+        ...options,
+        allowOverwrite: true,
+        ifMatch: file.blob.etag,
+      },
+    );
   } catch (err) {
     if (err instanceof BlobPreconditionFailedError)
       return res.status(409).end();
