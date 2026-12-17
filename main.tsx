@@ -83,6 +83,9 @@ export default function Page() {
       setLoading(false);
       return;
     }
+    // Opening another turn for this drawing changes only the URL fragment.
+    const reopen = () => location.reload();
+    window.addEventListener("hashchange", reopen);
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
@@ -93,6 +96,9 @@ export default function Page() {
         if (!res.ok) throw Error();
         const data = await res.json();
         if (!alive) return;
+        if (!location.hash && history.state?.count === data.lines.length) {
+          data.next = history.state.next;
+        }
         setGame(data);
         if (!data.active && data.lines.length < 5)
           timer = setTimeout(read, 5000);
@@ -105,6 +111,7 @@ export default function Page() {
     }
     read();
     return () => {
+      window.removeEventListener("hashchange", reopen);
       alive = false;
       clearTimeout(timer);
     };
@@ -139,7 +146,7 @@ export default function Page() {
         location.reload();
         return;
       }
-      history.replaceState(null, "", url(data.id));
+      history.replaceState({next:data.next, count:data.lines.length}, "", url(data.id));
       setGame(data);
       setDraft([]);
     } catch {
@@ -368,3 +375,4 @@ export default function Page() {
 }
 
 createRoot(document.getElementById("root")!).render(<Page />);
+
