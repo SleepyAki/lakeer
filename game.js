@@ -12,8 +12,15 @@ export default async function handler(req, res) {
     const key = randomUUID(),
       token = randomUUID();
     const lines = req.query.sample !== undefined ? sample : [];
-    await put(key + ".json", JSON.stringify({ token, lines }), options);
-    return res.json({ id: key, token, lines });
+    const rounds = lines.length ? 5 : Number(req.query.rounds ?? 5);
+    if (![5, 10, 15, 0].includes(rounds)) return res.status(400).end();
+    const owner = rounds === 0 ? randomUUID() : undefined;
+    await put(
+      key + ".json",
+      JSON.stringify({ token, lines, rounds, owner }),
+      options,
+    );
+    return res.json({ id: key, token, lines, rounds, owner });
   }
   if (typeof id !== "string" || !/^[-0-9a-f]{36}$/.test(id))
     return res.status(400).end();
@@ -25,8 +32,37 @@ export default async function handler(req, res) {
     headers: { "Accept-Encoding": "identity" },
   });
   if (!file || file.statusCode !== 200) return res.status(404).end();
-  const { token, lines, receipt } = await new Response(file.stream).json();
-  const active = !!token && req.headers["x-turn"] === token && lines.length < 5;
+  const {
+    token,
+    lines,
+    receipt,
+    rounds = 5,
+    owner,
+  } = await new Response(file.stream).json();
+  const ended = !token;
+  const state = { id, lines, rounds, ended };
+  const save = async (record) => {
+    try {
+      await put(id + ".json", JSON.stringify(record), {
+        ...options,
+        allowOverwrite: true,
+        ifMatch: revision.etag,
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof BlobPreconditionFailedError) return false;
+      throw err;
+    }
+  };
+  if (req.method === "POST" && req.query.end !== undefined) {
+    if (rounds !== 0 || !owner || owner !== req.headers["x-owner"])
+      return res.status(403).end();
+    if (!lines.length) return res.status(400).end();
+    if (!ended && !(await save({ token: null, lines, rounds, owner })))
+      return res.status(409).end();
+    return res.json({ ...state, ended: true });
+  }
+  const active = !ended && req.headers["x-turn"] === token;
   // Recover the same handoff after a dropped response, only for its submitter.
   const attempt = req.headers["x-submission"];
   if (
@@ -35,9 +71,9 @@ export default async function handler(req, res) {
     attempt === receipt.attempt &&
     req.headers["x-turn"] === receipt.previous
   ) {
-    return res.json({ id, lines, next: token });
+    return res.json({ ...state, next: token });
   }
-  if (req.method === "GET" || !active) return res.json({ id, lines, active });
+  if (req.method === "GET" || !active) return res.json({ ...state, active });
   if (req.method !== "POST") return res.status(405).end();
   let stroke;
   try {
@@ -58,28 +94,16 @@ export default async function handler(req, res) {
   )
     return res.status(400).end();
   lines.push(stroke);
-  const next = lines.length < 5 ? randomUUID() : null;
-  // Replace the line history and current token together only if this turn is still open.
-  try {
-    await put(
-      id + ".json",
-      JSON.stringify({
-        token: next,
-        lines,
-        receipt: attempt ? { attempt, previous: token } : null,
-      }),
-      {
-        ...options,
-        allowOverwrite: true,
-        ifMatch: revision.etag,
-      },
-    );
-  } catch (err) {
-    if (err instanceof BlobPreconditionFailedError)
-      return res.status(409).end();
-    throw err;
-  }
-  return res.json({ id, lines, next });
+  const next = rounds === 0 || lines.length < rounds ? randomUUID() : null;
+  const saved = await save({
+    token: next,
+    lines,
+    rounds,
+    owner,
+    receipt: attempt ? { attempt, previous: token } : null,
+  });
+  if (!saved) return res.status(409).end();
+  return res.json({ id, lines, next, rounds, ended: !next });
 }
 const sample = [
   [

@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 type Point = [number, number];
 type Game = {
+  rounds: number;
+  ended: boolean;
   id: string;
   lines: Point[][];
   active?: boolean;
@@ -144,7 +146,12 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
   const lines = game?.lines ?? [];
   const count = lines.length;
-  const done = count === 5;
+  const [choosing, choose] = useState(false);
+  const [rounds, select] = useState(5);
+  const done = !!game?.ended;
+  const endless = game?.rounds === 0;
+  const owner = endless ? localStorage.getItem("owner:" + game.id) : null;
+  const step = Math.min(0.8, 15 / Math.max(count, 1));
   const drawing = game?.active && !done;
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("id");
@@ -156,7 +163,7 @@ export default function Page() {
     const reopen = () => location.reload();
     window.addEventListener("hashchange", reopen);
     let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
+
     async function read() {
       try {
         const res = await fetch("/api/game?id=" + encodeURIComponent(id!), {
@@ -166,12 +173,14 @@ export default function Page() {
         const data = await res.json();
         if (!alive) return;
         if (data.active) data.token = location.hash.slice(1);
-        if (!location.hash && history.state?.count === data.lines.length) {
+        if (
+          !data.ended &&
+          !location.hash &&
+          history.state?.count === data.lines.length
+        ) {
           data.next = history.state.next;
         }
         setGame(data);
-        if (!data.active && data.lines.length < 5)
-          timer = setTimeout(read, 5000);
       } catch {
         if (alive)
           notify("Couldn’t open this doodle. Check the link and refresh.");
@@ -183,20 +192,75 @@ export default function Page() {
     return () => {
       window.removeEventListener("hashchange", reopen);
       alive = false;
-      clearTimeout(timer);
     };
   }, []);
+  useEffect(() => {
+    if (!game || done || busy || (drawing && !endless)) return;
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/game?id=" + game.id);
+        if (!res.ok) return;
+        const latest = await res.json();
+        if (cancelled || (!latest.ended && latest.lines.length <= count))
+          return;
+        setGame(latest);
+        setDraft([]);
+        pointer.current = null;
+        history.replaceState(null, "", url(game.id));
+      } catch {
+        /* Retry on the next poll. */
+      }
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [game, done, busy, drawing, endless, count]);
+  async function endGame() {
+    if (
+      !game ||
+      !owner ||
+      busy ||
+      !confirm("End this doodle and reveal all saved lines?")
+    )
+      return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/game?id=" + game.id + "&end=1", {
+        method: "POST",
+        headers: { "x-owner": owner },
+      });
+      if (!res.ok) throw Error();
+      setGame(await res.json());
+      setDraft([]);
+      history.replaceState(null, "", url(game.id));
+      notify("");
+    } catch {
+      notify("Couldn’t end the game. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(sample = false) {
     if (busy || pointer.current !== null) return;
     setBusy(true);
     notify("");
     try {
       if (!game) {
-        const res = await fetch("/api/game" + (sample ? "?sample" : ""), {
-          method: "POST",
-        });
+        const res = await fetch(
+          "/api/game" + (sample ? "?sample" : "?rounds=" + rounds),
+          {
+            method: "POST",
+          },
+        );
         if (!res.ok) throw Error();
         const created = await res.json();
+        if (created.owner) {
+          localStorage.setItem("owner:" + created.id, created.owner);
+          localStorage.setItem("latestEndless", created.id);
+        }
         location.assign(url(created.id, created.token));
         return;
       }
@@ -219,13 +283,17 @@ export default function Page() {
           if (!res || res.status === 409 || res.status >= 500) continue;
           if (!res.ok) throw Error();
           const result = await res.json();
-          if (result.lines.length > count) return result;
+          if (result.ended || result.lines.length > count) return result;
         }
         throw Error();
       }
       const data = await saveStroke();
       if (data.active === false) {
-        notify("Someone else finished this turn first.");
+        notify(
+          data.ended
+            ? "This doodle has ended."
+            : "Someone else finished this turn first.",
+        );
         setGame(data);
         setDraft([]);
         window.setTimeout(() => location.replace(url(data.id)), 1800);
@@ -264,6 +332,44 @@ export default function Page() {
     return [scale(e.clientX - box.left), scale(e.clientY - box.top)];
   }
   if (loading) return <main>Opening doodle…</main>;
+  if (!game && choosing)
+    return (
+      <main>
+        <Margins />
+        <section className="board setup">
+          <h2>How many rounds?</h2>
+          <p>One person adds one line per round.</p>
+          <div className="modes">
+            {[5, 10, 15, 0].map((n) => (
+              <button
+                key={n}
+                disabled={busy}
+                aria-pressed={rounds === n}
+                onClick={() => select(n)}
+              >
+                {n || "Endless"}
+              </button>
+            ))}
+          </div>
+          <p>
+            {rounds
+              ? "The replay starts after " + rounds + " lines."
+              : "Only you can end the game, from this browser. Keep your watch link."}
+          </p>
+          <button disabled={busy} onClick={() => submit()}>
+            Start drawing
+          </button>
+          <button
+            className="white"
+            disabled={busy}
+            onClick={() => choose(false)}
+          >
+            Back
+          </button>
+          <small role="status">{message}</small>
+        </section>
+      </main>
+    );
   if (!game)
     return (
       <main className="landing">
@@ -299,10 +405,10 @@ export default function Page() {
           <p>
             Draw one line. Pass it to a friend.
             <br />
-            After five turns, watch it all come together.
+            Watch it all come together in a replay.
           </p>
           <div className="start">
-            <button disabled={busy} onClick={() => submit()}>
+            <button disabled={busy} onClick={() => choose(true)}>
               <Pencil />
               Start a doodle
             </button>
@@ -315,6 +421,14 @@ export default function Page() {
               Try a sample
             </button>
           </div>
+          {localStorage.getItem("latestEndless") && (
+            <a
+              className="resume"
+              href={url(localStorage.getItem("latestEndless")!)}
+            >
+              View my latest endless doodle
+            </a>
+          )}
           <small role="status">{message}</small>
         </section>
         <Artwork />
@@ -340,7 +454,7 @@ export default function Page() {
         </h2>
         <p>
           {done
-            ? "Five lines, one doodle."
+            ? count + " " + (count === 1 ? "line" : "lines") + ", one doodle."
             : drawing
               ? "Draw one continuous line."
               : game.next
@@ -349,14 +463,24 @@ export default function Page() {
         </p>
         <div className="row">
           <strong>
-            {drawing ? "Turn " + (count + 1) + " of 5" : count + " of 5 lines"}
+            {drawing
+              ? "Round " +
+                (count + 1) +
+                (endless ? " · Endless" : " of " + game.rounds)
+              : count +
+                (endless ? "" : " of " + game.rounds) +
+                (count === 1 && endless ? " line" : " lines")}
           </strong>
           {colors.map((c, i) => (
             <i
               key={c}
               style={{
-                background: i < count || (drawing && i === count) ? c : "white",
-                outline: drawing && i === count ? "2px solid" : "none",
+                background:
+                  i < count || (drawing && i === count % colors.length)
+                    ? c
+                    : "white",
+                outline:
+                  drawing && i === count % colors.length ? "2px solid" : "none",
               }}
             />
           ))}
@@ -406,14 +530,17 @@ export default function Page() {
               <path
                 key={i}
                 d={path(line)}
-                stroke={colors[i]}
+                stroke={colors[i % colors.length]}
                 pathLength="1"
                 className={done ? "reveal" : ""}
-                style={{ animationDelay: i * 0.8 + "s" }}
+                style={{
+                  animationDelay: i * step + "s",
+                  animationDuration: step + "s",
+                }}
               />
             ))}
             {draft.length > 0 && (
-              <path stroke={colors[count]} d={path(draft)} />
+              <path stroke={colors[count % colors.length]} d={path(draft)} />
             )}
           </g>
         </svg>
@@ -467,6 +594,11 @@ export default function Page() {
           <button onClick={() => share(watch, true)}>
             <Copy />
             Copy watch link
+          </button>
+        )}
+        {owner && !done && count > 0 && (
+          <button className="end" disabled={busy} onClick={endGame}>
+            End game
           </button>
         )}
         <small role="status">{message}</small>

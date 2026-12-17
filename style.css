@@ -378,3 +378,33 @@ main:not(.landing) .margins svg {
     display: none;
   }
 }
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+.modes button {
+  margin: 0;
+  font-size: 24px;
+  border-radius: 18px;
+  padding: 26px 10px;
+}
+.modes button[aria-pressed="false"] {
+  background: white;
+  color: #171b2a;
+  border-color: #ccc;
+}
+.board .end {
+  background: transparent;
+  color: #ac3024;
+  border: 1px solid #bc655b;
+}
+.resume {
+  justify-content: flex-start;
+  font-size: 15px;
+}
+.setup h2 {
+  color: #243fce;
+  font: italic 800 clamp(32px, 5vw, 44px) Fraunces;
+}
